@@ -417,7 +417,7 @@ class ImportUtilsTest(unittest.TestCase):
             module_with_imports.get_changed_source(),
         )
 
-    def test_simple_removing_unused_imports_for_from_stars(self):
+    def test_removing_unused_imports_keeps_from_stars(self):
         self.mod.write(dedent("""\
             from pkg1.mod1 import *
 
@@ -425,7 +425,32 @@ class ImportUtilsTest(unittest.TestCase):
         pymod = self.project.get_module("mod")
         module_with_imports = self.import_tools.module_imports(pymod)
         module_with_imports.remove_unused_imports()
-        self.assertEqual("", module_with_imports.get_changed_source())
+        self.assertEqual(
+            dedent("""\
+                from pkg1.mod1 import *
+            """),
+            module_with_imports.get_changed_source(),
+        )
+
+    def test_organize_imports_keeps_star_import_that_reexports_names(self):
+        self.mod1.write(dedent("""\
+            def a_func():
+                pass
+        """))
+        self.mod.write(dedent("""\
+            from pkg1.mod1 import *  # noqa: F401,F403
+        """))
+        user = testutils.create_module(self.project, "user")
+        user.write(dedent("""\
+            from mod import a_func
+        """))
+        pymod = self.project.get_pymodule(self.mod)
+        self.assertEqual(
+            dedent("""\
+                from pkg1.mod1 import *  # noqa: F401,F403
+            """),
+            self.import_tools.organize_imports(pymod),
+        )
 
     def test_simple_removing_unused_imports_for_nested_modules(self):
         self.mod1.write(dedent("""\

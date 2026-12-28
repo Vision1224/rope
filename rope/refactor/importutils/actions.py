@@ -117,8 +117,16 @@ class RemovingVisitor(ImportInfoVisitor):
         self.filtering = FilteringVisitor(project, folder, can_select)
 
     def dispatch(self, import_):
+        is_star_import = (
+            isinstance(import_.import_info, importinfo.FromImport)
+            and import_.import_info.is_star_import()
+        )
         result = self.filtering.dispatch(import_)
         if result is not None:
+            # A star import with no locally used names may still re-export
+            # names that other modules import.
+            if is_star_import and result.is_empty():
+                return
             import_.import_info = result
 
 
