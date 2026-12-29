@@ -1,3 +1,4 @@
+import os
 import warnings
 from keyword import iskeyword
 
@@ -242,7 +243,25 @@ class Rename:
             new_location = new_name
         else:
             new_location = parent_path + "/" + new_name
-        changes.add_change(MoveResource(resource, new_location))
+        move = MoveResource(resource, new_location, exact=True)
+        check_move_destination(move)
+        changes.add_change(move)
+
+
+def check_move_destination(move):
+    """Refuse to move a module onto a file or folder that already exists"""
+    source = move.resource.real_path
+    destination = move.new_resource.real_path
+    if not os.path.lexists(destination):
+        return
+    # The two paths name the same file when a rename only changes the case on
+    # a case-insensitive file system.
+    if os.path.samestat(os.lstat(source), os.lstat(destination)):
+        return
+    raise exceptions.RefactoringError(
+        f"Cannot move <{move.resource.path}> to <{move.new_resource.path}>: "
+        "the destination already exists"
+    )
 
 
 class ChangeOccurrences:
