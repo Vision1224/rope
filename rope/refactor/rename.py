@@ -249,19 +249,31 @@ class Rename:
 
 
 def check_move_destination(move):
-    """Refuse to move a module onto a file or folder that already exists"""
+    """Refuse to move a module onto one that already exists
+
+    ``name.py`` and the package ``name`` are the same module to an import,
+    so either of them takes the destination.
+    """
     source = move.resource.real_path
     destination = move.new_resource.real_path
-    if not os.path.lexists(destination):
-        return
-    # The two paths name the same file when a rename only changes the case on
-    # a case-insensitive file system.
-    if os.path.samestat(os.lstat(source), os.lstat(destination)):
-        return
-    raise exceptions.RefactoringError(
-        f"Cannot move <{move.resource.path}> to <{move.new_resource.path}>: "
-        "the destination already exists"
-    )
+    if move.resource.is_folder():
+        clashes = [destination, destination + ".py"]
+    else:
+        clashes = [destination]
+        package = destination[: -len(".py")]
+        if os.path.exists(os.path.join(package, "__init__.py")):
+            clashes.append(package)
+    for path in clashes:
+        if not os.path.lexists(path):
+            continue
+        # The two paths name the same file when a rename only changes the
+        # case on a case-insensitive file system.
+        if os.path.samestat(os.lstat(source), os.lstat(path)):
+            continue
+        raise exceptions.RefactoringError(
+            f"Cannot move <{move.resource.path}> to <{move.new_resource.path}>: "
+            "a module or folder with that name already exists"
+        )
 
 
 class ChangeOccurrences:
